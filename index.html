@@ -3,6 +3,219 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maze Battle</title>
+
+<style>
+body{
+    margin:0;
+    background:linear-gradient(135deg,#141e30,#243b55);
+    color:white;
+    font-family:sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+}
+
+h1{margin:15px 0 5px;}
+
+#info{
+    display:flex;
+    gap:20px;
+    font-weight:bold;
+}
+
+#maze{
+    display:grid;
+    gap:2px;
+    margin:15px 0;
+}
+
+.cell{
+    width:30px;
+    height:30px;
+    border-radius:5px;
+}
+
+.wall{background:#111;}
+.path{background:#555;}
+.player{background:#00ffcc;}
+.enemy{background:#ff4d4d;}
+.goal{background:gold;}
+
+.controls{
+    display:grid;
+    grid-template-columns:repeat(3,60px);
+    gap:10px;
+    margin-bottom:20px;
+}
+button{
+    height:60px;
+    font-size:20px;
+    border:none;
+    border-radius:15px;
+    background:#00ffcc;
+    font-weight:bold;
+}
+button:active{transform:scale(0.9);}
+.empty{visibility:hidden;}
+</style>
+</head>
+<body>
+
+<h1>迷路バトル</h1>
+<div id="info">
+    <div>❤️ <span id="life">3</span></div>
+    <div>STAGE <span id="stage">1</span></div>
+</div>
+
+<div id="maze"></div>
+
+<div class="controls">
+<div class="empty"></div>
+<button onclick="move(0,-1)">↑</button>
+<div class="empty"></div>
+<button onclick="move(-1,0)">←</button>
+<div class="empty"></div>
+<button onclick="move(1,0)">→</button>
+<div class="empty"></div>
+<button onclick="move(0,1)">↓</button>
+<div class="empty"></div>
+</div>
+
+<script>
+let stage = 1;
+let life = 3;
+const mazeElement = document.getElementById("maze");
+const lifeEl = document.getElementById("life");
+const stageEl = document.getElementById("stage");
+
+const stages = [
+[
+[1,1,1,1,1,1,1,1,1,1],
+[1,0,0,0,1,0,0,0,0,1],
+[1,0,1,0,1,0,1,1,0,1],
+[1,0,1,0,0,0,1,0,0,1],
+[1,0,1,1,1,0,1,0,1,1],
+[1,0,0,0,1,0,1,0,0,1],
+[1,1,1,0,1,0,1,1,0,1],
+[1,0,0,0,0,0,0,1,0,1],
+[1,0,1,1,1,1,0,0,0,1],
+[1,1,1,1,1,1,1,1,1,1]
+],
+[
+[1,1,1,1,1,1,1,1,1,1],
+[1,0,0,1,0,0,0,0,0,1],
+[1,0,1,1,0,1,1,1,0,1],
+[1,0,1,0,0,0,0,1,0,1],
+[1,0,1,0,1,1,0,1,0,1],
+[1,0,0,0,1,0,0,1,0,1],
+[1,1,1,0,1,0,1,1,0,1],
+[1,0,0,0,0,0,1,0,0,1],
+[1,0,1,1,1,0,0,0,1,1],
+[1,1,1,1,1,1,1,1,1,1]
+]
+];
+
+let mazeData;
+let player;
+let enemy;
+let goal;
+let enemyInterval;
+
+function startStage(){
+    mazeData = stages[stage-1];
+    mazeElement.style.gridTemplateColumns = `repeat(${mazeData.length},30px)`;
+    player = {x:1,y:1};
+    enemy = {x:8,y:1};
+    goal = {x:8,y:8};
+    stageEl.textContent = stage;
+    draw();
+    clearInterval(enemyInterval);
+    enemyInterval = setInterval(moveEnemy,600 - stage*100);
+}
+
+function draw(){
+    mazeElement.innerHTML="";
+    for(let y=0;y<10;y++){
+        for(let x=0;x<10;x++){
+            const cell=document.createElement("div");
+            cell.classList.add("cell");
+            cell.classList.add(mazeData[y][x]===1?"wall":"path");
+            if(x===player.x&&y===player.y) cell.classList.add("player");
+            if(x===enemy.x&&y===enemy.y) cell.classList.add("enemy");
+            if(x===goal.x&&y===goal.y) cell.classList.add("goal");
+            mazeElement.appendChild(cell);
+        }
+    }
+}
+
+function move(dx,dy){
+    const nx=player.x+dx;
+    const ny=player.y+dy;
+    if(mazeData[ny][nx]===0){
+        player.x=nx;
+        player.y=ny;
+        checkCollision();
+        draw();
+        if(player.x===goal.x&&player.y===goal.y){
+            stage++;
+            if(stage>stages.length){
+                alert("🏆 全ステージクリア！");
+                stage=1;
+                life=3;
+            }
+            startStage();
+        }
+    }
+}
+
+function moveEnemy(){
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    let moveX = dx!==0 ? dx/Math.abs(dx) : 0;
+    let moveY = dy!==0 ? dy/Math.abs(dy) : 0;
+
+    if(Math.abs(dx) > Math.abs(dy)){
+        if(mazeData[enemy.y][enemy.x+moveX]===0)
+            enemy.x+=moveX;
+    }else{
+        if(mazeData[enemy.y+moveY][enemy.x]===0)
+            enemy.y+=moveY;
+    }
+
+    checkCollision();
+    draw();
+}
+
+function checkCollision(){
+    if(player.x===enemy.x && player.y===enemy.y){
+        life--;
+        lifeEl.textContent=life;
+        if(life<=0){
+            alert("💀 ゲームオーバー");
+            stage=1;
+            life=3;
+        }
+        startStage();
+    }
+}
+
+document.addEventListener("keydown",(e)=>{
+    if(e.key==="ArrowUp")move(0,-1);
+    if(e.key==="ArrowDown")move(0,1);
+    if(e.key==="ArrowLeft")move(-1,0);
+    if(e.key==="ArrowRight")move(1,0);
+});
+
+startStage();
+</script>
+
+</body>
+</html><!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Maze Game</title>
 
 <style>
